@@ -54,6 +54,20 @@ curl --proto '=https' --tlsv1.2 -LsSf \
   G_VERSION="0.4.0" sh
 ```
 
+Once a release includes a signed Packslip manifest, you can also install `g` with [Packslip](https://packslip.dev/docs/install/). Packslip verifies the release signature and the downloaded archive before installing:
+
+```sh
+packslip install github.com/frankittee/Git-Config-Manager
+```
+
+If you use [mise](https://packslip.dev/docs/mise/), its Packslip backend verifies and installs `g` without a separate Packslip CLI:
+
+```fish
+mise use -g packslip:github.com/frankittee/Git-Config-Manager
+```
+
+Omit `-g` to add `g` to the current project's `mise.toml`.
+
 ## Quick start
 
 Create a profile. In a terminal, `g add` asks for each field in turn with inline [demand](https://github.com/jdx/demand) prompts below the shell prompt (no fullscreen); answered fields collapse to a single summary line:

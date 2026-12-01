@@ -88,9 +88,40 @@ jobs:
           path: g-*.tar.gz
           if-no-files-found: error
 
+  sign:
+    name: Sign release manifest
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v8
+        with:
+          pattern: g-*
+          merge-multiple: true
+
+      - name: Sign Packslip manifest
+        id: packslip
+        uses: jdx/packslip@85105b1b987eb6f1e7c90e8a7bb84ac204370749 # v1.11.6
+        with:
+          artifacts: g-*.tar.gz
+          bin: g
+          upload: false
+
+      - name: Upload signed manifest
+        uses: actions/upload-artifact@v7
+        with:
+          name: packslip
+          path: ${{ steps.packslip.outputs.bundle }}
+          if-no-files-found: error
+
   release:
     name: Publish GitHub Release
-    needs: build
+    needs: [build, sign]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -102,6 +133,11 @@ jobs:
           pattern: g-*
           merge-multiple: true
 
+      - name: Download signed manifest
+        uses: actions/download-artifact@v8
+        with:
+          name: packslip
+
       - name: Generate checksums
         run: sha256sum g-*.tar.gz > SHA256SUMS
 
@@ -109,4 +145,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: gh release create "$GITHUB_REF_NAME" g-*.tar.gz SHA256SUMS --generate-notes --verify-tag
+        run: gh release create "$GITHUB_REF_NAME" g-*.tar.gz SHA256SUMS packslip.sigstore.json --generate-notes --verify-tag

@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v2.1.0](https://github.com/frankittee/Git-Config-Manager/compare/v2.0.0..v2.1.0) - 2026-12-01
+
+#### Features
+- Sign release manifest with Packslip - ([1a1305a](https://github.com/frankittee/Git-Config-Manager/commit/1a1305aaf138bd174dd00a51178cd3fca50d6f43)) - frankittee
+
 ## [v2.0.0](https://github.com/frankittee/Git-Config-Manager/compare/v1.5.0..v2.0.0) - 2026-11-23
 
 #### Bug Fixes

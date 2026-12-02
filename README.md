@@ -14,63 +14,78 @@ A fast, focused CLI for managing Git profiles per repository.
 
 </div>
 
-`g` keeps your work, personal, and open-source Git identities separate. Save each identity once, then apply the right name, email, signing key, and SSH host alias to the current repository in one command.
-
-![g demo](demo/demo.gif)
+`g` keeps your work, personal, and open-source Git identities apart. Save each identity once as a profile, then apply its name, email, signing key, and SSH settings to a repository with one command.
 
 ```text
 $ g use work
 Applied 'work' to .git/config
 ```
 
-## Why g?
+![g demo](demo/demo.gif)
 
-- **Repository-first** — changes are scoped to the current repository by default, so one project never leaks its identity into another.
-- **Interactive when you want it** — launch the terminal UI with `g`, or use explicit subcommands in scripts.
-- **Signing-aware** — switches `user.signingkey` and `commit.gpgsign` together.
-- **Multiple GitHub accounts** — optionally rewrites SSH remotes through an alias from `~/.ssh/config`.
-- **Safe updates** — validates first and rolls back Git configuration if a write fails.
+## Features
+
+- **Repository-first.** `g use` writes to the current repository's `.git/config`, so one project's identity never leaks into another.
+- **Commit signing.** Switches `user.signingkey`, `commit.gpgsign`, and `gpg.format` together, for both OpenPGP and SSH keys.
+- **Multiple GitHub accounts.** Rewrites SSH remotes through a `Host` alias from `~/.ssh/config`, or pins a per-repository SSH authentication key.
+- **Reversible.** `g unuse` restores the configuration that existed before `g` touched it.
+- **Safe writes.** Validates before writing and rolls back if any Git configuration write fails.
+- **Terminal UI and scripts.** Run `g` for an interactive UI, or pass every field as a flag in automation.
+
+## Contents
+
+- [Install](#install)
+- [Quick start](#quick-start)
+- [Guides](#guides): [commit signing](#commit-signing), [multiple GitHub accounts](#multiple-github-accounts), [removing an identity](#removing-an-identity), [sharing profiles](#sharing-profiles)
+- [Terminal UI](#terminal-ui)
+- [Command reference](#command-reference)
+- [Shell completion](#shell-completion)
+- [How it works](#how-it-works)
+- [AI agents](#ai-agents)
+- [Development](#development)
 
 ## Install
 
-Install the latest release on Linux or macOS:
+`g` runs on Linux (x86_64, ARM64) and macOS (Apple Silicon).
+
+**Install script.** Downloads the latest release, verifies its SHA-256 checksum, installs `g` to `~/.local/bin`, and prints the [shell completion](#shell-completion) setup:
 
 ```sh
 curl --proto '=https' --tlsv1.2 -LsSf \
   https://raw.githubusercontent.com/frankittee/Git-Config-Manager/main/install.sh | sh
 ```
 
-The installer verifies the release checksum and places `g` in `~/.local/bin`. It prints the [shell completion setup](#shell-completion) commands after installation.
+Set `G_INSTALL_DIR` to choose another directory or `G_VERSION` to pin a release:
 
 ```sh
-# Choose a different installation directory
 curl --proto '=https' --tlsv1.2 -LsSf \
   https://raw.githubusercontent.com/frankittee/Git-Config-Manager/main/install.sh | \
-  G_INSTALL_DIR="$HOME/bin" sh
-
-# Install a specific version
-curl --proto '=https' --tlsv1.2 -LsSf \
-  https://raw.githubusercontent.com/frankittee/Git-Config-Manager/main/install.sh | \
-  G_VERSION="0.4.0" sh
+  G_INSTALL_DIR="$HOME/bin" G_VERSION="2.1.0" sh
 ```
 
-Once a release includes a signed Packslip manifest, you can also install `g` with [Packslip](https://packslip.dev/docs/install/). Packslip verifies the release signature and the downloaded archive before installing:
+**Packslip.** Releases from v2.1.0 onward include a signed [Packslip](https://packslip.dev/docs/install/) manifest. Packslip verifies the release signature and the archive before installing:
 
 ```sh
 packslip install github.com/frankittee/Git-Config-Manager
 ```
 
-If you use [mise](https://packslip.dev/docs/mise/), its Packslip backend verifies and installs `g` without a separate Packslip CLI:
+**mise.** The [Packslip backend](https://packslip.dev/docs/mise/) verifies and installs `g` without a separate Packslip CLI. Omit `-g` to add it to the current project's `mise.toml` instead:
 
-```fish
+```sh
 mise use -g packslip:github.com/frankittee/Git-Config-Manager
 ```
 
-Omit `-g` to add `g` to the current project's `mise.toml`.
+**From source.** Requires a stable Rust toolchain:
+
+```sh
+cargo install --git https://github.com/frankittee/Git-Config-Manager
+```
+
+Intel Macs have no prebuilt binaries after v1.2.0. Install from source, or use `G_VERSION=1.2.0` with the install script.
 
 ## Quick start
 
-Create a profile. In a terminal, `g add` asks for each field in turn with inline [demand](https://github.com/jdx/demand) prompts below the shell prompt (no fullscreen); answered fields collapse to a single summary line:
+Create a profile. In a terminal, `g add` asks for each field with inline prompts:
 
 ```text
 $ g add work
@@ -81,106 +96,83 @@ SSH host alias
 Leave blank to skip · tab completes: github-personal, github-work
 > github-w
  → github-work
-```
-
-Press `enter` to submit the current field. Leave `Signing key` blank to skip commit signing. Press `tab` to complete the highlighted SSH host alias from `~/.ssh/config` and `↑` or `↓` to move through suggestions. Use `ctrl+u` to clear a field or `esc` or `ctrl+c` to cancel. Flags such as `--name` prefill the prompts. After the last field a success line is printed:
-
-```text
 ✓ Saved profile `work`
 ```
 
-`g edit work` without options shows the same prompts prefilled with the current values (clear the SSH host alias to remove it) and ends with `✓ Updated profile `work``. The success line goes to stderr; stdout receives the bare profile name only when it is redirected, and non-terminal or flag-only runs print just the name as before.
+Only name and email are required; leave the other fields blank to skip them. In the prompts, `enter` submits a field, `tab` completes an SSH host alias from `~/.ssh/config`, `↑`/`↓` move through suggestions, `ctrl+u` clears the field, and `esc` or `ctrl+c` cancels.
 
-Apply it inside a Git repository:
+Apply the profile inside a repository and check the result:
 
 ```sh
 cd my-project
 g use work
+g info      # shows which saved profile matches this repository
+g doctor    # checks every profile for missing keys and SSH aliases
 ```
 
-Check which saved profile matches the repository:
+Change a profile later with `g edit work`, which shows the same prompts prefilled with the current values.
+
+## Guides
+
+### Commit signing
+
+Give a profile a signing key and `g use` sets `user.signingkey`, enables `commit.gpgsign`, and picks `gpg.format`: `openpgp` for hex key IDs or fingerprints such as `ABC123DE`, and `ssh` for anything else, such as `~/.ssh/id_ed25519.pub`.
 
 ```sh
-g info
-g info --short   # profile name only; empty when unmanaged (for shell prompts)
-g doctor
+g edit work --signing-key ~/.ssh/id_ed25519.pub
+g edit work --no-signing    # remove the key and disable signing
 ```
 
-## Terminal UI
+You can also paste an OpenSSH public key directly. `g use` stores it as an inline `user.signingkey`, and Git signs with the matching private key from `ssh-agent`. So that `git log --show-signature` can verify SSH signatures, `g use` adds the profile email and key to `.git/ssh/g-allowed-signers` and points `gpg.ssh.allowedSignersFile` at it. An allowed signers file you configured yourself takes precedence.
 
-Run `g` without a subcommand to manage profiles from the interactive terminal interface:
+Applying a profile without a signing key removes the signing settings from the target configuration.
+
+### Multiple GitHub accounts
+
+There are two independent ways to make Git use the right SSH account for a repository. You can use either or both.
+
+**SSH host alias.** Declare one `Host` alias per account in `~/.ssh/config`:
+
+```text
+Host github-work
+  HostName github.com
+  IdentityFile ~/.ssh/github-work
+```
+
+Then set it on the profile:
 
 ```sh
-g
+g edit work --ssh-host github-work
+g use work
 ```
 
-| Key | Action |
-| --- | --- |
-| `↑` / `↓`, `j` / `k` | Navigate profiles |
-| `Enter`, `u` | Apply selected profile |
-| `a` | Add a profile |
-| `e` | Edit selected profile |
-| `d` | Delete selected profile |
-| `q` | Quit |
+`g use` checks that the alias exists (including files pulled in by `Include`), then rewrites the SSH fetch URLs and explicit push URLs of every remote, for example `git@github.com:owner/repo.git` becomes `git@github-work:owner/repo.git`. HTTPS and local URLs are left alone.
 
-When adding or editing a profile, use `Tab` to move between fields, `Space` to toggle commit signing, `Enter` to save, and `Esc` to cancel.
-
-## Command reference
-
-| Command | Description |
-| --- | --- |
-| `g` | Open the terminal UI |
-| `g add <profile>` | Create a profile |
-| `g edit <profile>` | Edit a profile |
-| `g list` | List saved profiles |
-| `g show <profile>` | Show profile details |
-| `g use <profile>` | Apply a profile |
-| `g unuse` | Remove the identity applied by `g` |
-| `g info` | Show the matching active profile |
-| `g info --short` | Print only the profile name, or nothing when unmanaged or outside a repository |
-| `g doctor` | Check saved profiles for missing signing key files, undeclared SSH host aliases, and a missing `gpg.ssh.allowedSignersFile`; exits 1 on errors |
-| `g remove <profile>` | Remove a profile |
-| `g export <profile>` | Print a profile as TOML |
-| `g import <profile> [file]` | Import a profile from TOML (file or stdin) |
-| `g completion <shell>` | Print a shell completion script |
-| `g -C <path> <command>` | Run a command as if started in `<path>` |
-
-All profile fields can also be provided as flags, which makes `g` convenient in scripts:
+**SSH authentication key.** Pin a public key to the profile, with the matching private key loaded in `ssh-agent` and the public key added to the GitHub account:
 
 ```sh
-g add personal \
-  --name "Ada Lovelace" \
-  --email "ada@example.com"
-
-g add work \
-  --name "Ada Lovelace" \
-  --email "ada@company.example" \
-  --signing-key "ABC123" \
-  --ssh-host github-work
-
-g edit work --email "new-address@company.example"
-g edit work --no-signing
-g edit work --no-ssh-host
+ssh-add ~/.ssh/github-work
+g edit work --ssh-auth-key ~/.ssh/github-work.pub
+g use work
 ```
 
-Run `g <command> --help` for every available option. The terminal UI and prompts require a TTY; in CI, provide both `--name` and `--email` when adding a profile.
+`g use` copies the key to `.git/ssh/g-auth.pub` and sets the repository's `core.sshCommand` to offer it. Without an SSH host alias, OpenSSH skips your SSH configuration and offers only this key. With an alias, OpenSSH loads its normal configuration so the alias resolves; keep that alias's `IdentityFile` entries limited to the same account. `--ssh-auth-key` accepts a `.pub` path (relative paths resolve from the current directory, `~/` is expanded) or the full key line in quotes. Profiles with an SSH authentication key can only be applied to a repository, not to the global configuration.
 
-## Running from another directory
+Remove either setting with `g edit work --no-ssh-host` or `g edit work --no-ssh-auth-key`.
 
-Like `git -C`, the global `-C <path>` option runs a command as if `g` had been started in `<path>`. Put it before the subcommand:
+### Removing an identity
 
 ```sh
-g -C ../my-project use work
-g -C ../my-project info
+g unuse
 ```
 
-## Removing an identity
+Before applying the first profile, `g use` saves the existing identity, signing, SSH command, and remote URL values in a `[g]` section of the same Git configuration. `g unuse` restores them, removes keys that were originally absent, deletes the managed `.git/ssh/g-auth.pub`, and clears the backup. `.git/ssh/g-allowed-signers` is kept so earlier signatures still verify the next time a profile is applied. It leaves alone any setting `g` did not apply and any remote URL you edited by hand since the last rewrite. When nothing is applied, it exits successfully with a message.
 
-`g use` records the existing `user.name`, `user.email`, `user.signingkey`, `commit.gpgsign`, and `gpg.format` values in the `[g]` section before applying the first profile. `g unuse` restores those values, removes keys that were originally absent, and clears the backup. Identity settings without a management record are left in place. It also restores the previous local SSH command when an SSH authentication key is active. It uses the same scope rules as `g use` (the repository's local configuration, or the global configuration from your home directory), restores the previous configuration if a write fails, and succeeds with a message when nothing is set. It also restores remote URL lists rewritten by `ssh_host` when they still match the last values applied by `g`.
+Repositories whose remotes were rewritten by a version of `g` that predates URL backups may need a one-time manual fix if the original URL is already gone.
 
-## Sharing profiles
+### Sharing profiles
 
-`g export` prints a profile as TOML, and `g import` reads it from a file or from standard input (omit the file or pass `-`). Import validates the profile and refuses to overwrite an existing one unless you pass `--force`.
+`g export` prints a profile as TOML. `g import` reads one from a file or from standard input (omit the file or pass `-`), validates it, and refuses to overwrite an existing profile unless you pass `--force`.
 
 ```sh
 g export work > work.toml
@@ -190,9 +182,61 @@ g export work | g import work2
 
 Exported files contain your email address and signing key, so keep them private.
 
+## Terminal UI
+
+Run `g` with no subcommand to browse, apply, and edit profiles interactively.
+
+| Key | Action |
+| --- | --- |
+| `↑` / `↓`, `j` / `k` | Move between profiles |
+| `Enter`, `u` | Apply the selected profile |
+| `a` | Add a profile |
+| `e` | Edit the selected profile |
+| `d` | Delete the selected profile (asks for confirmation) |
+| `q` | Quit |
+
+In the add and edit form, `Tab` moves between fields, `Space` toggles commit signing, `Enter` saves, and `Esc` cancels. All optional fields accept an empty value.
+
+## Command reference
+
+| Command | Description |
+| --- | --- |
+| `g` | Open the terminal UI |
+| `g add <profile>` | Create a profile |
+| `g edit <profile>` | Edit a profile |
+| `g list` | List saved profile names |
+| `g show <profile>` | Show profile details |
+| `g remove <profile>` | Remove a profile |
+| `g use <profile>` | Apply a profile |
+| `g unuse` | Remove the identity applied by `g` |
+| `g info` | Show the profile matching the current configuration |
+| `g info --short` | Print only the matching profile name, or nothing when unmanaged or outside a repository (handy for shell prompts) |
+| `g doctor` | Check profiles for missing signing key files, undeclared SSH host aliases, and a missing `gpg.ssh.allowedSignersFile`; exits 1 on errors |
+| `g export <profile>` | Print a profile as TOML |
+| `g import <profile> [file]` | Import a profile from TOML (file or stdin) |
+| `g completion <shell>` | Print a shell completion script |
+| `g -C <path> <command>` | Run as if started in `<path>`, like `git -C` |
+
+Run `g <command> --help` for all options. Every profile field has a flag, so `g` works without a TTY:
+
+```sh
+g add personal --name "Ada Lovelace" --email "ada@example.com"
+
+g add work \
+  --name "Ada Lovelace" \
+  --email "ada@company.example" \
+  --signing-key "ABC123" \
+  --ssh-host github-work
+
+g edit work --email "new-address@company.example"
+g -C ../my-project use work
+```
+
+The terminal UI and prompts need a TTY. In CI, pass at least `--name` and `--email` to `g add`. Success messages go to stderr; stdout receives only the bare profile name, so scripts can capture it.
+
 ## Shell completion
 
-Add the matching line to your shell configuration after `g` is on your `PATH`. Open a new shell, then type `g use` followed by a space and press Tab to list saved profile names or after a partial name to complete it.
+Add the matching line to your shell configuration after `g` is on your `PATH`, then open a new shell. `g use <Tab>` lists saved profile names.
 
 | Shell | Configuration file | Line to add |
 | --- | --- | --- |
@@ -200,64 +244,53 @@ Add the matching line to your shell configuration after `g` is on your `PATH`. O
 | Zsh | `~/.zshrc`, after `compinit` | `eval "$(g completion zsh)"` |
 | Fish | `~/.config/fish/config.fish` | `g completion fish \| source` |
 
-If Zsh has no `compinit` call, add `autoload -Uz compinit` and `compinit` on separate lines before loading the `g` completion script.
+If your `~/.zshrc` has no `compinit` call, add `autoload -Uz compinit` and `compinit` on separate lines before the `g` line. Elvish, Nushell, and PowerShell are also supported through `g completion <shell>`.
 
-Bash, Zsh, Fish, Elvish, Nushell, and PowerShell are supported.
+## How it works
+
+**Profile store.** Profiles live in `$HOME/.config/git-config-manager/config.toml`. Set `G_CONFIG_DIR` to use a different directory, for example in tests or isolated automation. Writes are atomic.
+
+**Scope.** `g use` and `g unuse` change the current repository's local configuration. Run directly from your home directory, they change the global configuration instead.
+
+**What `g use` writes.**
+
+| Profile field | Git configuration |
+| --- | --- |
+| Name, email | `user.name`, `user.email` |
+| Signing key | `user.signingkey`, `commit.gpgsign`, `gpg.format`; for SSH keys in a repository, also `gpg.ssh.allowedSignersFile` and `.git/ssh/g-allowed-signers` |
+| SSH host alias | SSH fetch and push URLs of every remote |
+| SSH authentication key | `core.sshCommand` and `.git/ssh/g-auth.pub` |
+| (bookkeeping) | A `[g]` section with the original values and the last applied URLs, used by `g unuse` |
+
+**Failure handling.** `g` validates the profile, the SSH alias, and key files first. If any write fails, it restores the previous identity and remote configuration.
+
+Linked worktrees and repositories with a separate Git directory are supported; managed file paths are recorded relative to the Git common directory, and the allowed signers path is absolute where a relative path would not resolve.
 
 ## AI agents
 
 [`skills/g/SKILL.md`](skills/g/SKILL.md) is an agent skill that teaches coding agents to manage identities with `g` safely. Copy or symlink the `skills/g` directory into your agent's skills directory, for example `~/.claude/skills/g`.
 
-## How it works
+## Development
 
-Profiles are stored in:
+Contributor setup, commands, and conventions are in [`AGENTS.md`](AGENTS.md). In short:
 
-```text
-$HOME/.config/git-config-manager/config.toml
+```sh
+mise install
+mise x -- hk install --mise
+mise x -- mbx test
+mise run check
 ```
-
-Set `G_CONFIG_DIR` to override the containing directory, for example in isolated automation or tests.
-
-By default, `g use` updates the current repository's local Git configuration. When run directly from your home directory, it updates the global Git configuration instead.
-
-If a profile has a signing key, `g use` sets `user.signingkey`, enables `commit.gpgsign`, and sets `gpg.format` to `openpgp` for hex key IDs or fingerprints (such as `ABC123DE`) or `ssh` for everything else (such as `~/.ssh/id_ed25519.pub`). Applying a profile without a signing key removes these settings from the selected Git configuration scope.
-
-You can paste an OpenSSH public key directly into a profile. `g use` configures it as an inline `user.signingkey`, and signing uses the matching private key from `ssh-agent`. In a repository, `g use` also adds the profile email and public key to `.git/ssh/g-allowed-signers` and configures `gpg.ssh.allowedSignersFile` locally so `git log --show-signature` can verify signatures. Ordinary repositories use a relative path, while linked worktrees and separate Git directories use an absolute path. The local `[g]` section records the managed path so `g unuse` can remove the setting if it still points to that path. The file retains previously added signers for the next `g use`. An existing custom allowed signers configuration takes precedence.
-
-If a profile has an `ssh_host`, `g` first verifies that the literal `Host` alias exists in `~/.ssh/config` or an included configuration file, then rewrites SSH fetch URLs and explicit push URLs for every remote to use that alias. Include paths support paths relative to `~/.ssh`, absolute paths, `~`, nested includes, and glob wildcards. HTTPS and local URLs are left unchanged. Validation or write failures leave both identity and remote configuration unchanged.
-
-`g use` saves the original and most recently applied URLs in the local Git configuration’s `[g]` section. Run `g unuse` or apply a profile without an alias to restore the saved URLs and clear the backup records. A URL list edited manually since the last rewrite keeps its current values. Repositories rewritten before URL backups were introduced need a one-time manual correction if the original address is already missing.
-
-### SSH authentication keys for multiple GitHub accounts
-
-`g add work` prompts for an optional SSH authentication public key. Paste the public key, enter a `.pub` file path, or press Enter to skip.
-
-In the TUI, press `a` to add a profile or `e` to edit the selected one. Use `Tab` to reach **SSH authentication public key**, enter the key or path, and press `Enter` to save. Both key fields accept an empty value.
-
-Load the matching private key into `ssh-agent`, add the public key to the corresponding GitHub account, and use an SSH remote such as `git@github.com:owner/repo.git`.
-
-```fish
-ssh-add ~/.ssh/github-work
-g edit work --ssh-auth-key ~/.ssh/github-work.pub
-g use work
-```
-
-`g use` copies the public key to `.git/ssh/g-auth.pub` and sets the repository's `core.sshCommand`. This applies to SSH push and fetch. Without `--ssh-host`, OpenSSH skips SSH configuration files and offers the selected key. With `--ssh-host`, OpenSSH loads its normal configuration so the alias works. Keep the alias's `IdentityFile` entries limited to the same account, since OpenSSH can also offer those identities.
-
-`--ssh-auth-key` also accepts the complete OpenSSH public key line as a quoted argument. For example, `g edit work --ssh-auth-key "$(cat ~/.ssh/github-work.pub)"` saves the key contents in the profile. `g edit work --no-ssh-auth-key` clears the saved key. Applying a profile without an SSH authentication key or running `g unuse` restores the repository's previous SSH command and removes the managed public key copy. The local `[g]` section records the copy's path relative to the Git common directory. Public key paths support `~/`. Relative paths are resolved from the directory where `g use` runs. Profiles with an SSH authentication key require repository scope.
 
 <details>
 <summary><strong>Release process</strong></summary>
 
-Pushing a `v*` tag builds Linux x86_64/ARM64 musl binaries and native macOS Apple Silicon binaries. Intel Macs are no longer built after v1.2.0; install v1.2.0 with `G_VERSION=1.2.0` or build from source with `cargo install --git https://github.com/frankittee/Git-Config-Manager`. The tag must match the version in `Cargo.toml`.
+Pushing a `v*` tag builds Linux x86_64 and ARM64 musl binaries and a macOS Apple Silicon binary, signs a Packslip manifest, and publishes a GitHub release with `SHA256SUMS`. The tag must match the version in `Cargo.toml`. Branch pushes never trigger release builds.
 
 ```sh
-# Runs checks, bumps Cargo.toml and Cargo.lock, prepends the git-cliff changelog section, commits, and creates a v* tag.
+# Runs checks, bumps Cargo.toml and Cargo.lock, prepends the git-cliff changelog section, commits, and tags.
 mise run release
 git push --follow-tags
 ```
-
-Normal branch pushes do not trigger release builds.
 
 </details>
 

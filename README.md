@@ -284,7 +284,7 @@ mise run check
 <details>
 <summary><strong>Release process</strong></summary>
 
-Pushing a `v*` tag builds Linux x86_64 and ARM64 musl binaries and a macOS Apple Silicon binary, signs a Packslip manifest, and publishes a GitHub release with `SHA256SUMS`. The tag must match the version in `Cargo.toml`. Branch pushes never trigger release builds.
+Pushing a `v*` tag builds Linux x86_64 and ARM64 binaries for both musl and GNU, plus a macOS Apple Silicon binary. On Linux, `install.sh` prefers a GNU build when the release provides one and the host has glibc 2.17 or later. Otherwise, it installs the static musl build. The workflow signs a Packslip manifest and publishes a GitHub release with `SHA256SUMS`. The tag must match the version in `Cargo.toml`. Branch pushes never trigger release builds.
 
 ```sh
 # Runs checks, bumps Cargo.toml and Cargo.lock, prepends the git-cliff changelog section, commits, and tags.

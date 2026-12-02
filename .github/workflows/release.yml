@@ -20,13 +20,16 @@ jobs:
         include:
           - runner: ubuntu-24.04
             target: x86_64-unknown-linux-musl
-            linux: true
           - runner: ubuntu-24.04-arm
             target: aarch64-unknown-linux-musl
-            linux: true
+          - runner: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+            glibc: "2.17"
+          - runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+            glibc: "2.17"
           - runner: macos-15
             target: aarch64-apple-darwin
-            linux: false
 
     runs-on: ${{ matrix.runner }}
 
@@ -48,7 +51,7 @@ jobs:
         run: rustup target add ${{ matrix.target }}
 
       - name: Install musl toolchain
-        if: matrix.linux
+        if: endsWith(matrix.target, '-musl')
         run: |
           sudo apt-get update
           sudo apt-get install --yes musl-tools
@@ -62,10 +65,30 @@ jobs:
         run: mbx test --locked
 
       - name: Build release binary
+        if: '!matrix.glibc'
         run: mbx build --release --locked --target ${{ matrix.target }}
 
+      - name: Build GNU release binary
+        if: matrix.glibc
+        run: >-
+          mise x zig@0.15.2 github:rust-cross/cargo-zigbuild@0.24.1 --
+          cargo zigbuild --release --locked --target ${{ matrix.target }}.${{ matrix.glibc }}
+
+      - name: Verify GNU binary glibc compatibility
+        if: matrix.glibc
+        shell: bash
+        run: |
+          binary="target/${{ matrix.target }}/release/g"
+          glibc="${{ matrix.glibc }}"
+          required="$(readelf --version-info "$binary" | grep -oE 'GLIBC_[0-9]+(\.[0-9]+)+' | sort -V | tail -n 1)"
+          if [[ "$(printf '%s\n' "$required" "GLIBC_$glibc" | sort -V | tail -n 1)" != "GLIBC_$glibc" ]]; then
+            echo "GNU binary requires $required, above the GLIBC_$glibc baseline." >&2
+            exit 1
+          fi
+          "$binary" --version
+
       - name: Verify static Linux binary
-        if: matrix.linux
+        if: endsWith(matrix.target, '-musl')
         shell: bash
         run: |
           binary="target/${{ matrix.target }}/release/g"
@@ -98,6 +121,11 @@ jobs:
       attestations: write
 
     steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
       - name: Download build artifacts
         uses: actions/download-artifact@v8
         with:
@@ -106,10 +134,10 @@ jobs:
 
       - name: Sign Packslip manifest
         id: packslip
-        uses: jdx/packslip@85105b1b987eb6f1e7c90e8a7bb84ac204370749 # v1.11.6
+        uses: jdx/packslip@v1
         with:
           artifacts: g-*.tar.gz
-          bin: g
+          manifest: release.toml
           upload: false
 
       - name: Upload signed manifest

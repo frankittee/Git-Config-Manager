@@ -11,6 +11,17 @@ fail() {
     exit 1
 }
 
+supports_gnu() {
+    glibc_version="$(getconf GNU_LIBC_VERSION 2>/dev/null)" || return 1
+    printf '%s\n' "$glibc_version" | awk '
+        /^glibc [0-9]+\.[0-9]+(\.[0-9]+)*$/ {
+            split($2, version, ".")
+            supported = version[1] > 2 || (version[1] == 2 && version[2] >= 17)
+        }
+        END { exit !supported }
+    '
+}
+
 command -v curl >/dev/null 2>&1 || fail "curl is required"
 command -v tar >/dev/null 2>&1 || fail "tar is required"
 
@@ -53,21 +64,31 @@ else
     esac
 fi
 
-target="${arch}-${os}"
-archive="g-${version}-${target}.tar.gz"
 download_url="https://github.com/${repository}/releases/download/${version}"
 tmp_dir="$(mktemp -d)"
 trap 'rm -rf "$tmp_dir"' EXIT HUP INT TERM
 
-echo "Downloading g ${version} for ${target}..."
-curl -fsSL "${download_url}/${archive}" -o "${tmp_dir}/${archive}"
 curl -fsSL "${download_url}/SHA256SUMS" -o "${tmp_dir}/SHA256SUMS"
 
-expected_checksum="$(
-    awk -v archive="$archive" '$2 == archive || $2 == "*" archive { print $1; exit }' \
+checksum_for() {
+    awk -v archive="$1" '$2 == archive || $2 == "*" archive { print $1; exit }' \
         "${tmp_dir}/SHA256SUMS"
-)"
+}
+
+target="${arch}-${os}"
+if [ "$os" = "unknown-linux-musl" ] && supports_gnu; then
+    gnu_target="${arch}-unknown-linux-gnu"
+    if [ -n "$(checksum_for "g-${version}-${gnu_target}.tar.gz")" ]; then
+        target="$gnu_target"
+    fi
+fi
+
+archive="g-${version}-${target}.tar.gz"
+expected_checksum="$(checksum_for "$archive")"
 [ -n "$expected_checksum" ] || fail "checksum not found for ${archive}"
+
+echo "Downloading g ${version} for ${target}..."
+curl -fsSL "${download_url}/${archive}" -o "${tmp_dir}/${archive}"
 
 if command -v sha256sum >/dev/null 2>&1; then
     actual_checksum="$(sha256sum "${tmp_dir}/${archive}" | awk '{ print $1 }')"

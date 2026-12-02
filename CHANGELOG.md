@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v2.2.0](https://github.com/frankittee/Git-Config-Manager/compare/v2.1.0..v2.2.0) - 2026-12-02
+
+#### Features
+- Add GNU Linux release builds - ([1261d3a](https://github.com/frankittee/Git-Config-Manager/commit/1261d3a501a31ebe126fd6c38c3658e2aa1bfcca)) - frankittee
+
+#### Documentation
+- Refresh usage and contributor guides - ([18e7bfc](https://github.com/frankittee/Git-Config-Manager/commit/18e7bfcaa993b771cde137bd1b6e0012b124b21b)) - frankittee
+
 ## [v2.1.0](https://github.com/frankittee/Git-Config-Manager/compare/v2.0.0..v2.1.0) - 2026-12-01
 
 #### Features

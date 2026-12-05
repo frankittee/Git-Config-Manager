@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v2.2.1](https://github.com/frankittee/Git-Config-Manager/compare/v2.2.0..v2.2.1) - 2026-12-05
+
+#### Continuous Integration
+- Declare Packslip artifacts, glibc_min, and resources (#1) - ([8af5cf5](https://github.com/frankittee/Git-Config-Manager/commit/8af5cf55607f137981a3e55041bb8b18940a62b4)) - frankittee
+
 ## [v2.2.0](https://github.com/frankittee/Git-Config-Manager/compare/v2.1.0..v2.2.0) - 2026-12-02
 
 #### Features

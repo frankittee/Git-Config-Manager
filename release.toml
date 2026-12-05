@@ -1,1 +1,34 @@
+# Packslip release manifest.
+# `.github/workflows/release.yml` replaces `@TAG@` with the release tag before
+# passing the rendered manifest to `jdx/packslip@v1`.
+# The GitHub Action supplies `project`, `version`, `url_base`, `notes_url`, and `[source]`.
+
 bin = ["g"]
+
+[[artifact]]
+path = "g-@TAG@-x86_64-unknown-linux-gnu.tar.gz"
+requires = { glibc_min = "2.17" }
+
+[[artifact]]
+path = "g-@TAG@-aarch64-unknown-linux-gnu.tar.gz"
+requires = { glibc_min = "2.17" }
+
+[[artifact]]
+path = "g-@TAG@-x86_64-unknown-linux-musl.tar.gz"
+
+[[artifact]]
+path = "g-@TAG@-aarch64-unknown-linux-musl.tar.gz"
+
+[[artifact]]
+path = "g-@TAG@-aarch64-apple-darwin.tar.gz"
+
+[[resource]]
+kind = "completion"
+bin = "g"
+shells = ["bash", "zsh", "fish"]
+exec = ["g", "completion", "{shell}"]
+
+[[resource]]
+kind = "skill"
+name = "g"
+repo = "skills/g"

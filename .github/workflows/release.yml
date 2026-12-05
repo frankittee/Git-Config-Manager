@@ -132,12 +132,19 @@ jobs:
           pattern: g-*
           merge-multiple: true
 
+      - name: Render Packslip manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          sed "s/@TAG@/${GITHUB_REF_NAME}/g" release.toml > "${RUNNER_TEMP}/release.toml"
+
       - name: Sign Packslip manifest
         id: packslip
         uses: jdx/packslip@v1
         with:
           artifacts: g-*.tar.gz
-          manifest: release.toml
+          manifest: ${{ runner.temp }}/release.toml
+          require: bin:git
           upload: false
 
       - name: Upload signed manifest
@@ -165,6 +172,7 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           name: packslip
+          path: packslip
 
       - name: Generate checksums
         run: sha256sum g-*.tar.gz > SHA256SUMS
@@ -173,4 +181,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: gh release create "$GITHUB_REF_NAME" g-*.tar.gz SHA256SUMS packslip.sigstore.json --generate-notes --verify-tag
+        run: |
+          set -euo pipefail
+          test -f packslip/packslip.sigstore.json
+          gh release create "$GITHUB_REF_NAME" g-*.tar.gz SHA256SUMS packslip/packslip.sigstore.json --generate-notes --verify-tag

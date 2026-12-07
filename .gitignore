@@ -2,3 +2,6 @@
 
 *local*
 .alma-snapshots
+
+/.agents
+/.claude

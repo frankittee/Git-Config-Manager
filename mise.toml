@@ -23,3 +23,10 @@ run = ["mbx build --release", "mise x vhs@latest ffmpeg@latest -- vhs demo/demo.
 [tasks.release]
 description = "Bump the version, update CHANGELOG.md, commit, and tag"
 run = "bash scripts/release.sh"
+
+[skills.hk-configure]
+source = "github:jdx/hk"
+
+[skills.packslip]
+source = "github:jdx/packslip"
+ref = "main"
